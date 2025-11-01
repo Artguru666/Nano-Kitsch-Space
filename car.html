@@ -1,0 +1,2696 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Noir Sketch Scene</title>
+    <style>
+        body { 
+            margin: 0; 
+            background: #000000;
+            overflow: hidden;
+            cursor: crosshair;
+        }
+        canvas { display: block; }
+    </style>
+</head>
+<body>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script>
+        let scene, camera, renderer, controls, clock;
+        let holographicObject, fourthDimensionalNode, spawnedObjects = [];
+        let hyperspacialWeb = [];
+        let webConnections = [];
+        let energyPulses = [];
+        let photoCells = []; // Standalone photosynthesis cells
+        let thermalFluidSimulation = [];
+        let recursiveImplosionCenters = []; // Golden ratio implosion points
+        let goldenSpiralPaths = []; // Phi-based trajectories
+        let fractalStructures = []; // IFS, Koch curves, L-systems
+        let rollingSpheres = []; // Spheres rolling on perspective surfaces
+        let hyperspaceBeams = []; // Beams shooting into hyperspace
+        
+        // Dan Winter's Core Constants
+        const PHI = 1.618033988749895; // Golden Ratio
+        const PHI_INVERSE = 0.618033988749895; // 1/Phi
+        const PLANCK_PHI = PHI; // Planck scale organized by golden ratio
+        const DNA_PHI_ANGLE = 360 / PHI; // ~222.5 degrees - DNA twist angle
+
+        // Toon/Ink shader for stark black and white effect
+        const toonShader = {
+            vertexShader: `
+                varying vec3 vNormal;
+                varying vec3 vViewPosition;
+                
+                void main() {
+                    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+                    vViewPosition = -mvPosition.xyz;
+                    vNormal = normalMatrix * normal;
+                    gl_Position = projectionMatrix * mvPosition;
+                }
+            `,
+            fragmentShader: `
+                varying vec3 vNormal;
+                varying vec3 vViewPosition;
+                uniform vec3 baseColor;
+                
+                void main() {
+                    vec3 normal = normalize(vNormal);
+                    vec3 viewDir = normalize(vViewPosition);
+                    
+                    // Calculate lighting
+                    vec3 lightDir = normalize(vec3(1.0, 1.0, 1.0));
+                    float NdotL = dot(normal, lightDir);
+                    
+                    // Toon shading with 2 levels
+                    float toon = NdotL > 0.0 ? 0.9 : 0.3;
+                    
+                    // Edge detection for outlines
+                    float edge = abs(dot(viewDir, normal));
+                    edge = edge < 0.3 ? 0.0 : 1.0;
+                    
+                    vec3 color = baseColor * toon * edge;
+                    gl_FragColor = vec4(color, 1.0);
+                }
+            `
+        };
+
+        function init() {
+            scene = new THREE.Scene();
+            // Dynamic background color for vertigo effect
+            scene.userData.vertigoPhase = 0;
+            
+            // Create zen Chinese ink wash mountain background
+            createInkWashBackground();
+            
+            scene.fog = new THREE.Fog(0xd8d8d0, 30, 80);
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(-8, 5, 10);
+            camera.lookAt(0, 0, 0);
+
+            renderer = new THREE.WebGLRenderer({ 
+                antialias: true,
+                alpha: true,
+                powerPreference: "high-performance"
+            });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.2;
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            document.body.appendChild(renderer.domElement);
+            
+            // Create environment map for reflections
+            const pmremGenerator = new THREE.PMREMGenerator(renderer);
+            scene.environment = pmremGenerator.fromScene(new THREE.Scene()).texture;
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.target.set(0, 1, 0);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+
+            clock = new THREE.Clock();
+
+            createScene();
+            
+            // Add edge/outline rendering
+            addOutlineEffect();
+            
+            animate();
+        }
+
+        function createInkWashBackground() {
+            // Create zen Chinese ink wash mountain backdrop
+            const canvas = document.createElement('canvas');
+            canvas.width = 2048;
+            canvas.height = 1024;
+            const ctx = canvas.getContext('2d');
+            
+            // Gradient background - misty paper
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#f5f5f0'); // Light paper top
+            gradient.addColorStop(0.5, '#e8e8e0'); // Misty middle
+            gradient.addColorStop(1, '#d8d8d0'); // Darker bottom
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Create multiple mountain layers with ink wash effect
+            const layers = [
+                { y: 700, peaks: 5, alpha: 0.15, blur: 30 }, // Far distant
+                { y: 650, peaks: 6, alpha: 0.25, blur: 20 }, // Distant
+                { y: 600, peaks: 7, alpha: 0.35, blur: 15 }, // Middle
+                { y: 550, peaks: 8, alpha: 0.5, blur: 10 },  // Near-middle
+                { y: 500, peaks: 9, alpha: 0.7, blur: 5 }    // Foreground
+            ];
+            
+            layers.forEach((layer, idx) => {
+                ctx.save();
+                
+                // Ink wash effect - gradient fade
+                const layerGradient = ctx.createLinearGradient(0, layer.y - 200, 0, layer.y + 100);
+                layerGradient.addColorStop(0, `rgba(30, 30, 30, 0)`);
+                layerGradient.addColorStop(0.3, `rgba(30, 30, 30, ${layer.alpha * 0.5})`);
+                layerGradient.addColorStop(1, `rgba(30, 30, 30, ${layer.alpha})`);
+                ctx.fillStyle = layerGradient;
+                
+                // Blur for depth
+                ctx.filter = `blur(${layer.blur}px)`;
+                
+                // Draw mountain range
+                ctx.beginPath();
+                ctx.moveTo(0, canvas.height);
+                ctx.lineTo(0, layer.y);
+                
+                for (let i = 0; i <= layer.peaks; i++) {
+                    const x = (i / layer.peaks) * canvas.width;
+                    const peakHeight = layer.y - Math.random() * 150 - 100;
+                    const controlX = x + canvas.width / layer.peaks / 2;
+                    const controlY = layer.y - Math.random() * 80;
+                    
+                    // Bezier curves for organic mountain shapes
+                    if (i < layer.peaks) {
+                        const nextX = ((i + 1) / layer.peaks) * canvas.width;
+                        ctx.bezierCurveTo(controlX, controlY, controlX, controlY, nextX, layer.y);
+                    }
+                }
+                
+                ctx.lineTo(canvas.width, canvas.height);
+                ctx.closePath();
+                ctx.fill();
+                
+                ctx.restore();
+            });
+            
+            // Add subtle mist/fog wisps
+            for (let i = 0; i < 20; i++) {
+                const x = Math.random() * canvas.width;
+                const y = 300 + Math.random() * 400;
+                const radius = 50 + Math.random() * 150;
+                
+                const mistGradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+                mistGradient.addColorStop(0, 'rgba(220, 220, 210, 0.3)');
+                mistGradient.addColorStop(1, 'rgba(220, 220, 210, 0)');
+                
+                ctx.fillStyle = mistGradient;
+                ctx.filter = 'blur(40px)';
+                ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+            }
+            
+            // Create texture from canvas
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.minFilter = THREE.LinearFilter;
+            
+            // Create background sphere with ink wash texture
+            const sphereGeo = new THREE.SphereGeometry(80, 32, 32);
+            const sphereMat = new THREE.MeshBasicMaterial({
+                map: texture,
+                side: THREE.BackSide,
+                fog: false
+            });
+            
+            const bgSphere = new THREE.Mesh(sphereGeo, sphereMat);
+            scene.add(bgSphere);
+        }
+
+        function createHyperspaceBeam() {
+            // Create smooth blurred beam shooting into hyperspace
+            const startRadius = 0.1 + Math.random() * 0.2;
+            const endRadius = 8 + Math.random() * 8;
+            const length = 100;
+            const radialSegments = 32; // More segments for smoother circle
+            const heightSegments = 60; // More height segments for gradient
+            
+            const geometry = new THREE.CylinderGeometry(startRadius, endRadius, length, radialSegments, heightSegments, true);
+            
+            // Create vertex colors for smooth radial fade (blur effect)
+            const positions = geometry.attributes.position;
+            const colors = new Float32Array(positions.count * 3);
+            const alphas = new Float32Array(positions.count);
+            
+            for (let i = 0; i < positions.count; i++) {
+                const y = positions.getY(i);
+                const x = positions.getX(i);
+                const z = positions.getZ(i);
+                
+                // Calculate distance from center axis
+                const distFromAxis = Math.sqrt(x * x + z * z);
+                
+                // Calculate radius at this height
+                const t = (y + length / 2) / length; // 0 to 1 along length
+                const radiusAtHeight = startRadius + (endRadius - startRadius) * t;
+                
+                // Radial falloff for smooth blur edge
+                const radialFalloff = 1 - Math.pow(distFromAxis / radiusAtHeight, 2);
+                const smoothFalloff = Math.max(0, radialFalloff);
+                
+                // Store alpha for smooth edges
+                alphas[i] = smoothFalloff;
+                
+                // Brighter in center, darker at edges
+                colors[i * 3] = smoothFalloff;
+                colors[i * 3 + 1] = smoothFalloff;
+                colors[i * 3 + 2] = smoothFalloff;
+            }
+            
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            geometry.setAttribute('alpha', new THREE.BufferAttribute(alphas, 1));
+            
+            const hue = Math.random();
+            
+            // Custom shader material for smooth blur
+            const material = new THREE.ShaderMaterial({
+                uniforms: {
+                    baseColor: { value: new THREE.Color().setHSL(hue, 0.9, 0.6) },
+                    emissiveColor: { value: new THREE.Color().setHSL(hue, 1.0, 0.8) },
+                    opacity: { value: 1.0 },
+                    emissiveIntensity: { value: 2.0 }
+                },
+                vertexShader: `
+                    attribute float alpha;
+                    varying float vAlpha;
+                    varying vec3 vColor;
+                    
+                    void main() {
+                        vAlpha = alpha;
+                        vColor = color;
+                        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                    }
+                `,
+                fragmentShader: `
+                    uniform vec3 baseColor;
+                    uniform vec3 emissiveColor;
+                    uniform float opacity;
+                    uniform float emissiveIntensity;
+                    varying float vAlpha;
+                    varying vec3 vColor;
+                    
+                    void main() {
+                        // Smooth radial falloff
+                        float smoothAlpha = vAlpha * vAlpha; // Square for even smoother falloff
+                        
+                        // Combine base and emissive
+                        vec3 finalColor = baseColor + emissiveColor * emissiveIntensity;
+                        
+                        // Apply vertex color brightness
+                        finalColor *= vColor;
+                        
+                        gl_FragColor = vec4(finalColor, smoothAlpha * opacity);
+                    }
+                `,
+                transparent: true,
+                side: THREE.DoubleSide,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            
+            const beam = new THREE.Mesh(geometry, material);
+            
+            // Random starting position
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.random() * Math.PI;
+            const radius = 5 + Math.random() * 10;
+            
+            beam.position.x = Math.cos(theta) * radius;
+            beam.position.y = Math.sin(phi) * 10;
+            beam.position.z = Math.sin(theta) * radius;
+            
+            // Point toward distance
+            const targetDir = new THREE.Vector3(
+                (Math.random() - 0.5) * 20,
+                (Math.random() - 0.5) * 20,
+                -100 // Shoot into distance
+            );
+            beam.lookAt(targetDir);
+            
+            beam.userData = {
+                life: 0,
+                maxLife: 1.5 + Math.random() * 1,
+                speed: 50 + Math.random() * 30,
+                direction: targetDir.normalize(),
+                hue: hue
+            };
+            
+            scene.add(beam);
+            hyperspaceBeams.push(beam);
+        }
+
+        function addOutlineEffect() {
+            // Ambient light for base illumination
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
+            scene.add(ambientLight);
+            
+            // Cursor-controlled point light - main light source
+            const cursorLight = new THREE.PointLight(0xffffff, 3, 50);
+            cursorLight.position.set(0, 5, 0);
+            cursorLight.castShadow = true;
+            scene.add(cursorLight);
+            
+            // Additional colored lights for reflections
+            const light1 = new THREE.PointLight(0x00ffff, 1.5, 30);
+            light1.position.set(10, 5, 10);
+            scene.add(light1);
+            
+            const light2 = new THREE.PointLight(0xff00ff, 1.5, 30);
+            light2.position.set(-10, 5, -10);
+            scene.add(light2);
+            
+            const light3 = new THREE.PointLight(0xffff00, 1.5, 30);
+            light3.position.set(0, -5, 10);
+            scene.add(light3);
+            
+            // Helper sphere to visualize the cursor light
+            const lightHelper = new THREE.Mesh(
+                new THREE.SphereGeometry(0.3, 16, 16),
+                new THREE.MeshBasicMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 2 })
+            );
+            cursorLight.add(lightHelper);
+            
+            scene.userData.cursorLight = cursorLight;
+            scene.userData.coloredLights = [light1, light2, light3];
+            
+            // Mouse tracking for cursor light
+            const mouse = new THREE.Vector2();
+            const raycaster = new THREE.Raycaster();
+            
+            window.addEventListener('mousemove', (event) => {
+                mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+                mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+                
+                raycaster.setFromCamera(mouse, camera);
+                
+                // Position light at a point in space following mouse
+                const distance = 15;
+                const direction = raycaster.ray.direction.clone();
+                const newPos = camera.position.clone().add(direction.multiplyScalar(distance));
+                
+                cursorLight.position.copy(newPos);
+            });
+        }
+
+        function createScene() {
+            // Create fourth dimensional holographic object
+            createHolographicObject();
+            
+            // Create second 4D node for dialogue
+            createFourthDimensionalNode();
+            
+            // Create 20 abstract reflective objects
+            createAbstractObjects();
+            
+            // Create 15 photosynthetic cells
+            for (let i = 0; i < 15; i++) {
+                createPhotosyntheticCell();
+            }
+            
+            // Create golden ratio implosion centers - gravity wells
+            createGoldenRatioImplosionCenter(new THREE.Vector3(0, 0, 0)); // Center
+            createGoldenRatioImplosionCenter(new THREE.Vector3(10, 5, -8));
+            createGoldenRatioImplosionCenter(new THREE.Vector3(-10, -5, 8));
+            
+            // Create fractal DNA helices - life force structures
+            createFractalDNAHelix(new THREE.Vector3(6, 0, 6));
+            createFractalDNAHelix(new THREE.Vector3(-6, 0, -6));
+            
+            // Create golden spirals connecting main objects
+            createGoldenSpiral(
+                holographicObject.position, 
+                new THREE.Vector3(1, 0.5, 1).normalize(), 
+                3
+            );
+            createGoldenSpiral(
+                fourthDimensionalNode.position, 
+                new THREE.Vector3(-1, 0.5, -1).normalize(), 
+                3
+            );
+            
+            // Create fractal structures using different methods
+            // IFS Fractals - Sierpinski-like attractors
+            createIFSFractal(new THREE.Vector3(-8, 2, 0), 5);
+            createIFSFractal(new THREE.Vector3(8, -2, 5), 5);
+            
+            // Koch Curve recursively
+            createKochCurve3D(new THREE.Vector3(0, 8, -5), 3);
+            createKochCurve3D(new THREE.Vector3(0, -8, 5), 3);
+            
+            // L-System trees
+            createLSystemTree(new THREE.Vector3(5, 0, -8), 4);
+            createLSystemTree(new THREE.Vector3(-5, 0, 8), 4);
+        }
+
+        function createAbstractObjects() {
+            const abstractObjects = [];
+            
+            // Array of abstract geometries
+            const geometries = [
+                () => new THREE.TorusKnotGeometry(1, 0.3, 100, 16),
+                () => new THREE.IcosahedronGeometry(1.2, 1),
+                () => new THREE.DodecahedronGeometry(1.2, 0),
+                () => new THREE.OctahedronGeometry(1.3, 2),
+                () => new THREE.TetrahedronGeometry(1.5, 0),
+                () => new THREE.TorusGeometry(1, 0.4, 16, 100),
+                () => {
+                    const geo = new THREE.SphereGeometry(1, 8, 8);
+                    const positions = geo.attributes.position;
+                    for (let i = 0; i < positions.count; i++) {
+                        positions.setY(i, positions.getY(i) + Math.random() * 0.5);
+                    }
+                    return geo;
+                }
+            ];
+            
+            // Create 20 abstract reflective objects
+            for (let i = 0; i < 20; i++) {
+                const geomFunc = geometries[Math.floor(Math.random() * geometries.length)];
+                const geometry = geomFunc();
+                
+                // Wireframe holographic material like pyramids
+                const hue = Math.random();
+                const material = new THREE.MeshStandardMaterial({
+                    color: new THREE.Color().setHSL(hue, 0.8, 0.6),
+                    emissive: new THREE.Color().setHSL(hue, 0.9, 0.5),
+                    emissiveIntensity: 0.6,
+                    wireframe: true,
+                    transparent: true,
+                    opacity: 0.7
+                });
+                
+                const mesh = new THREE.Mesh(geometry, material);
+                
+                // Random position in sphere around center
+                const radius = 8 + Math.random() * 8;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.random() * Math.PI;
+                
+                mesh.position.x = radius * Math.sin(phi) * Math.cos(theta);
+                mesh.position.y = radius * Math.cos(phi);
+                mesh.position.z = radius * Math.sin(phi) * Math.sin(theta);
+                
+                // Random rotation
+                mesh.rotation.x = Math.random() * Math.PI;
+                mesh.rotation.y = Math.random() * Math.PI;
+                mesh.rotation.z = Math.random() * Math.PI;
+                
+                // Random scale
+                const scale = 0.8 + Math.random() * 1.2;
+                mesh.scale.set(scale, scale, scale);
+                
+                // Store animation data
+                mesh.userData = {
+                    rotationSpeed: {
+                        x: (Math.random() - 0.5) * 0.02,
+                        y: (Math.random() - 0.5) * 0.02,
+                        z: (Math.random() - 0.5) * 0.02
+                    },
+                    floatSpeed: 0.3 + Math.random() * 0.5,
+                    floatOffset: Math.random() * Math.PI * 2
+                };
+                
+                scene.add(mesh);
+                abstractObjects.push(mesh);
+            }
+            
+            // Store for animation
+            scene.userData.abstractObjects = abstractObjects;
+        }
+
+        function createJuliaSetGeometry(iterations = 5, c = {x: -0.7, y: 0.27}) {
+            // Create 3D Julia set fractal geometry
+            const vertices = [];
+            const resolution = 20;
+            const scale = 2;
+            
+            for (let x = 0; x < resolution; x++) {
+                for (let y = 0; y < resolution; y++) {
+                    for (let z = 0; z < resolution; z++) {
+                        let zx = (x / resolution - 0.5) * scale;
+                        let zy = (y / resolution - 0.5) * scale;
+                        let zz = (z / resolution - 0.5) * scale;
+                        
+                        let iter = 0;
+                        while (iter < iterations) {
+                            const xtemp = zx * zx - zy * zy - zz * zz + c.x;
+                            zy = 2 * zx * zy + c.y;
+                            zz = 2 * zx * zz;
+                            zx = xtemp;
+                            
+                            if (zx * zx + zy * zy + zz * zz > 4) break;
+                            iter++;
+                        }
+                        
+                        if (iter === iterations) {
+                            vertices.push(zx, zy, zz);
+                        }
+                    }
+                }
+            }
+            
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+            
+            // Create convex hull or point cloud
+            if (vertices.length > 9) {
+                return new THREE.BufferGeometry().setAttribute('position', 
+                    new THREE.Float32BufferAttribute(vertices, 3));
+            } else {
+                // Fallback to icosahedron if not enough points
+                return new THREE.IcosahedronGeometry(0.5, 1);
+            }
+        }
+
+        function spawnReflectiveObject(spawner) {
+            if (spawnedObjects.length > 50) return;
+            
+            const geometryTypes = [
+                () => new THREE.TorusKnotGeometry(0.5, 0.15, 50, 8),
+                () => new THREE.IcosahedronGeometry(0.6, 1),
+                () => new THREE.DodecahedronGeometry(0.6, 0),
+                () => new THREE.OctahedronGeometry(0.7, 2),
+                () => new THREE.TetrahedronGeometry(0.8, 0),
+                () => new THREE.TorusGeometry(0.5, 0.2, 16, 50),
+                () => createJuliaSetGeometry(5, {x: Math.random() - 0.5, y: Math.random() - 0.5}),
+                () => {
+                    const geo = new THREE.SphereGeometry(0.5, 8, 8);
+                    const positions = geo.attributes.position;
+                    for (let i = 0; i < positions.count; i++) {
+                        const x = positions.getX(i);
+                        const y = positions.getY(i);
+                        const z = positions.getZ(i);
+                        const noise = Math.sin(x * 5) * Math.cos(y * 5) * Math.sin(z * 5) * 0.3;
+                        positions.setXYZ(i, x + noise, y + noise, z + noise);
+                    }
+                    return geo;
+                }
+            ];
+            
+            const geomFunc = geometryTypes[Math.floor(Math.random() * geometryTypes.length)];
+            const geometry = geomFunc();
+            
+            // Wireframe holographic material
+            const hue = Math.random();
+            const material = new THREE.MeshStandardMaterial({
+                color: new THREE.Color().setHSL(hue, 0.8, 0.6),
+                emissive: new THREE.Color().setHSL(hue, 0.9, 0.5),
+                emissiveIntensity: 0.6,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.7
+            });
+            
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.position.copy(spawner.position);
+            
+            // Add random offset from spawner
+            mesh.position.x += (Math.random() - 0.5) * 2;
+            mesh.position.y += (Math.random() - 0.5) * 2;
+            mesh.position.z += (Math.random() - 0.5) * 2;
+            
+            // Initial velocity away from spawner
+            const direction = new THREE.Vector3(
+                (Math.random() - 0.5),
+                (Math.random() - 0.5),
+                (Math.random() - 0.5)
+            ).normalize();
+            
+            mesh.userData = {
+                velocity: direction.multiplyScalar(0.05 + Math.random() * 0.1),
+                rotationSpeed: {
+                    x: (Math.random() - 0.5) * 0.05,
+                    y: (Math.random() - 0.5) * 0.05,
+                    z: (Math.random() - 0.5) * 0.05
+                },
+                life: 0,
+                maxLife: 10 + Math.random() * 10,
+                spawner: spawner
+            };
+            
+            scene.add(mesh);
+            spawnedObjects.push(mesh);
+            
+            // Add to hyperspacial web
+            hyperspacialWeb.push(mesh);
+            updateWebConnections();
+        }
+
+        function createDimensionalRift() {
+            // Random rift type
+            const riftTypes = [
+                // Torn portal
+                () => {
+                    const segments = 16;
+                    const geo = new THREE.PlaneGeometry(3 + Math.random() * 4, 4 + Math.random() * 5, segments, segments);
+                    return geo;
+                },
+                // Circular gateway
+                () => {
+                    const radius = 2 + Math.random() * 3;
+                    return new THREE.CircleGeometry(radius, 32);
+                },
+                // Fractal tear
+                () => {
+                    const geo = new THREE.RingGeometry(0.5, 2 + Math.random() * 2, 24, 3);
+                    return geo;
+                },
+                // Diamond rift
+                () => {
+                    const size = 2 + Math.random() * 3;
+                    const shape = new THREE.Shape();
+                    shape.moveTo(0, size);
+                    shape.lineTo(size, 0);
+                    shape.lineTo(0, -size);
+                    shape.lineTo(-size, 0);
+                    shape.lineTo(0, size);
+                    return new THREE.ShapeGeometry(shape);
+                }
+            ];
+            
+            const geomFunc = riftTypes[Math.floor(Math.random() * riftTypes.length)];
+            const geometry = geomFunc();
+            
+            // Wireframe holographic material
+            const hueOffset = Math.random();
+            const material = new THREE.MeshStandardMaterial({
+                color: new THREE.Color().setHSL(hueOffset, 0.8, 0.6),
+                emissive: new THREE.Color().setHSL(hueOffset, 0.9, 0.5),
+                emissiveIntensity: 0.6,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.7,
+                side: THREE.DoubleSide
+            });
+            
+            const rift = new THREE.Mesh(geometry, material);
+            
+            // Random position in scene
+            const radius = 5 + Math.random() * 15;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.random() * Math.PI;
+            
+            rift.position.x = radius * Math.sin(phi) * Math.cos(theta);
+            rift.position.y = radius * Math.cos(phi);
+            rift.position.z = radius * Math.sin(phi) * Math.sin(theta);
+            
+            // Random orientation
+            rift.rotation.x = Math.random() * Math.PI;
+            rift.rotation.y = Math.random() * Math.PI;
+            rift.rotation.z = Math.random() * Math.PI;
+            
+            // Store original vertex positions for tearing animation
+            const positions = geometry.attributes.position;
+            const originalPositions = positions.array.slice();
+            
+            rift.userData = {
+                isDimensionalRift: true,
+                lifeTime: 0,
+                maxLife: 3 + Math.random() * 5, // 3-8 seconds
+                hueOffset: hueOffset,
+                originalPositions: originalPositions
+            };
+            
+            scene.add(rift);
+            webConnections.push(rift); // Reuse array for rifts
+            
+            return rift;
+        }
+
+        // ===== FRACTAL GENERATION SYSTEMS =====
+        
+        function createIFSFractal(position, iterations) {
+            // Iterated Function System - Sierpinski tetrahedron attractor
+            const group = new THREE.Group();
+            group.position.copy(position);
+            
+            // IFS transformation functions for Sierpinski tetrahedron
+            const transforms = [
+                (p) => p.clone().multiplyScalar(0.5),
+                (p) => p.clone().multiplyScalar(0.5).add(new THREE.Vector3(1, 0, 0)),
+                (p) => p.clone().multiplyScalar(0.5).add(new THREE.Vector3(0.5, Math.sqrt(3)/2, 0)),
+                (p) => p.clone().multiplyScalar(0.5).add(new THREE.Vector3(0.5, Math.sqrt(3)/6, Math.sqrt(6)/3))
+            ];
+            
+            // Generate attractor points
+            const points = [];
+            let currentPoint = new THREE.Vector3(Math.random(), Math.random(), Math.random());
+            
+            for (let i = 0; i < 10000; i++) {
+                const transform = transforms[Math.floor(Math.random() * transforms.length)];
+                currentPoint = transform(currentPoint);
+                if (i > 100) { // Skip first points (transient)
+                    points.push(currentPoint.clone().multiplyScalar(3));
+                }
+            }
+            
+            // Create point cloud geometry
+            const geometry = new THREE.BufferGeometry().setFromPoints(points);
+            const material = new THREE.PointsMaterial({
+                color: new THREE.Color().setHSL(Math.random(), 0.8, 0.6),
+                size: 0.05,
+                transparent: true,
+                opacity: 0.8,
+                blending: THREE.AdditiveBlending
+            });
+            
+            const pointCloud = new THREE.Points(geometry, material);
+            group.add(pointCloud);
+            
+            group.userData = {
+                fractalType: 'IFS',
+                iterations: iterations,
+                rotationSpeed: PHI_INVERSE * 0.1
+            };
+            
+            scene.add(group);
+            fractalStructures.push(group);
+            hyperspacialWeb.push(group);
+            
+            return group;
+        }
+        
+        function createKochCurve3D(position, depth) {
+            // 3D Koch snowflake using recursive subdivision
+            const group = new THREE.Group();
+            group.position.copy(position);
+            
+            // Starting triangle
+            const size = 3;
+            const height = size * Math.sqrt(3) / 2;
+            const initialPoints = [
+                new THREE.Vector3(-size/2, 0, -height/3),
+                new THREE.Vector3(size/2, 0, -height/3),
+                new THREE.Vector3(0, 0, 2*height/3)
+            ];
+            
+            // Recursive Koch subdivision
+            function kochSubdivide(p1, p2, currentDepth) {
+                if (currentDepth === 0) {
+                    return [p1, p2];
+                }
+                
+                const delta = new THREE.Vector3().subVectors(p2, p1);
+                const a = p1.clone();
+                const b = p1.clone().add(delta.clone().multiplyScalar(1/3));
+                const d = p1.clone().add(delta.clone().multiplyScalar(2/3));
+                const e = p2.clone();
+                
+                // Create peak point (3D variation)
+                const perpendicular = new THREE.Vector3(-delta.z, 0, delta.x).normalize();
+                const peak = b.clone().add(delta.clone().multiplyScalar(1/6))
+                    .add(perpendicular.multiplyScalar(delta.length() * Math.sqrt(3) / 6))
+                    .add(new THREE.Vector3(0, Math.random() * 0.3, 0)); // 3D variation
+                
+                // Recursively subdivide each segment
+                return [
+                    ...kochSubdivide(a, b, currentDepth - 1),
+                    ...kochSubdivide(b, peak, currentDepth - 1),
+                    ...kochSubdivide(peak, d, currentDepth - 1),
+                    ...kochSubdivide(d, e, currentDepth - 1)
+                ];
+            }
+            
+            // Generate all three sides of snowflake
+            const allPoints = [];
+            for (let i = 0; i < 3; i++) {
+                const p1 = initialPoints[i];
+                const p2 = initialPoints[(i + 1) % 3];
+                const sidePoints = kochSubdivide(p1, p2, depth);
+                allPoints.push(...sidePoints);
+            }
+            allPoints.push(allPoints[0]); // Close the loop
+            
+            // Create line geometry
+            const geometry = new THREE.BufferGeometry().setFromPoints(allPoints);
+            const material = new THREE.LineBasicMaterial({
+                color: new THREE.Color().setHSL(Math.random(), 0.9, 0.6),
+                linewidth: 2,
+                transparent: true,
+                opacity: 0.9
+            });
+            
+            const line = new THREE.Line(geometry, material);
+            group.add(line);
+            
+            // Add glowing points at vertices
+            allPoints.forEach((point, i) => {
+                if (i % 5 === 0) { // Subset of points
+                    const sphere = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.08, 8, 8),
+                        new THREE.MeshBasicMaterial({
+                            color: material.color,
+                            emissive: material.color,
+                            emissiveIntensity: 1
+                        })
+                    );
+                    sphere.position.copy(point);
+                    group.add(sphere);
+                }
+            });
+            
+            group.userData = {
+                fractalType: 'Koch',
+                depth: depth,
+                rotationSpeed: PHI_INVERSE * 0.05
+            };
+            
+            scene.add(group);
+            fractalStructures.push(group);
+            hyperspacialWeb.push(group);
+            
+            return group;
+        }
+        
+        function createLSystemTree(position, iterations) {
+            // L-System based fractal tree
+            const group = new THREE.Group();
+            group.position.copy(position);
+            
+            // L-System rules (Plant-like)
+            // Axiom: F
+            // Rules: F -> F[+F]F[-F]F
+            let axiom = 'F';
+            const rules = {
+                'F': 'F[+F]F[-F][^F]'
+            };
+            
+            // Generate string
+            let current = axiom;
+            for (let i = 0; i < iterations; i++) {
+                let next = '';
+                for (let char of current) {
+                    next += rules[char] || char;
+                }
+                current = next;
+            }
+            
+            // Interpret string to create geometry
+            const stack = [];
+            let currentPos = new THREE.Vector3(0, 0, 0);
+            let currentDir = new THREE.Vector3(0, 1, 0);
+            const angle = 25 * Math.PI / 180; // Branch angle
+            const stepSize = 0.5 / (iterations + 1); // Smaller steps for more iterations
+            const branches = [];
+            
+            for (let char of current) {
+                switch(char) {
+                    case 'F': // Draw forward
+                        const newPos = currentPos.clone().add(currentDir.clone().multiplyScalar(stepSize));
+                        branches.push({ start: currentPos.clone(), end: newPos.clone() });
+                        currentPos = newPos;
+                        break;
+                    case '+': // Rotate around Z (left)
+                        currentDir.applyAxisAngle(new THREE.Vector3(0, 0, 1), angle);
+                        break;
+                    case '-': // Rotate around Z (right)
+                        currentDir.applyAxisAngle(new THREE.Vector3(0, 0, 1), -angle);
+                        break;
+                    case '^': // Rotate around X (up)
+                        currentDir.applyAxisAngle(new THREE.Vector3(1, 0, 0), angle);
+                        break;
+                    case '&': // Rotate around X (down)
+                        currentDir.applyAxisAngle(new THREE.Vector3(1, 0, 0), -angle);
+                        break;
+                    case '[': // Push state
+                        stack.push({ pos: currentPos.clone(), dir: currentDir.clone() });
+                        break;
+                    case ']': // Pop state
+                        if (stack.length > 0) {
+                            const state = stack.pop();
+                            currentPos = state.pos;
+                            currentDir = state.dir;
+                        }
+                        break;
+                }
+            }
+            
+            // Create branch geometry
+            const hue = Math.random();
+            branches.forEach((branch, i) => {
+                const points = [branch.start, branch.end];
+                const geometry = new THREE.BufferGeometry().setFromPoints(points);
+                
+                // Color gradient from root to leaves
+                const colorProgress = i / branches.length;
+                const material = new THREE.LineBasicMaterial({
+                    color: new THREE.Color().setHSL(hue, 0.7, 0.4 + colorProgress * 0.4),
+                    linewidth: 2,
+                    transparent: true,
+                    opacity: 0.8
+                });
+                
+                const line = new THREE.Line(geometry, material);
+                group.add(line);
+                
+                // Add leaves at endpoints (last iterations)
+                if (i > branches.length * 0.7) {
+                    const leaf = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.05, 6, 6),
+                        new THREE.MeshBasicMaterial({
+                            color: new THREE.Color().setHSL((hue + 0.3) % 1.0, 0.9, 0.6),
+                            emissive: new THREE.Color().setHSL((hue + 0.3) % 1.0, 0.8, 0.4),
+                            emissiveIntensity: 0.8
+                        })
+                    );
+                    leaf.position.copy(branch.end);
+                    group.add(leaf);
+                }
+            });
+            
+            group.userData = {
+                fractalType: 'LSystem',
+                iterations: iterations,
+                rotationSpeed: PHI_INVERSE * 0.03,
+                growthPhase: 0
+            };
+            
+            scene.add(group);
+            fractalStructures.push(group);
+            hyperspacialWeb.push(group);
+            
+            return group;
+        }
+
+        function createEnergyPulse(startNode, endNode) {
+            const geometry = new THREE.SphereGeometry(0.1, 8, 8);
+            const material = new THREE.MeshBasicMaterial({
+                color: new THREE.Color().setHSL(Math.random(), 1, 0.6),
+                transparent: true,
+                opacity: 1,
+                emissive: new THREE.Color().setHSL(Math.random(), 1, 0.8),
+                emissiveIntensity: 2
+            });
+            
+            const pulse = new THREE.Mesh(geometry, material);
+            pulse.position.copy(startNode.position);
+            
+            // Add glow
+            const glowGeometry = new THREE.SphereGeometry(0.3, 8, 8);
+            const glowMaterial = new THREE.MeshBasicMaterial({
+                color: material.color,
+                transparent: true,
+                opacity: 0.3,
+                side: THREE.BackSide
+            });
+            const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+            pulse.add(glow);
+            
+            // Add trail
+            const trailPoints = [];
+            for (let i = 0; i < 10; i++) {
+                trailPoints.push(startNode.position.clone());
+            }
+            const trailGeometry = new THREE.BufferGeometry().setFromPoints(trailPoints);
+            const trailMaterial = new THREE.LineBasicMaterial({
+                color: material.color,
+                transparent: true,
+                opacity: 0.6,
+                linewidth: 2
+            });
+            const trail = new THREE.Line(trailGeometry, trailMaterial);
+            scene.add(trail);
+            
+            pulse.userData = {
+                startPos: startNode.position.clone(),
+                endPos: endNode.position.clone(),
+                progress: 0,
+                speed: 0.02 + Math.random() * 0.03,
+                trail: trail,
+                trailPoints: trailPoints
+            };
+            
+            scene.add(pulse);
+            energyPulses.push(pulse);
+        }
+
+        function createPhotosyntheticCell() {
+            // Create a standalone organic cell that generates energy
+            const cellRadius = 0.4 + Math.random() * 0.6;
+            
+            // Outer membrane - fluid thermal surface
+            const membraneGeo = new THREE.SphereGeometry(cellRadius, 16, 16);
+            const positions = membraneGeo.attributes.position;
+            
+            // Make it organic/warped
+            for (let i = 0; i < positions.count; i++) {
+                const x = positions.getX(i);
+                const y = positions.getY(i);
+                const z = positions.getZ(i);
+                const noise = Math.sin(x * 8) * Math.cos(y * 8) * 0.1;
+                positions.setXYZ(i, 
+                    x * (1 + noise), 
+                    y * (1 + noise), 
+                    z * (1 + noise)
+                );
+            }
+            
+            // Wireframe holographic material
+            const hue = 0.3 + Math.random() * 0.3;
+            const membraneMat = new THREE.MeshStandardMaterial({
+                color: new THREE.Color().setHSL(hue, 0.8, 0.6),
+                emissive: new THREE.Color().setHSL(hue, 0.9, 0.5),
+                emissiveIntensity: 0.6,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.7,
+                side: THREE.DoubleSide
+            });
+            
+            const membrane = new THREE.Mesh(membraneGeo, membraneMat);
+            
+            // Inner nucleus/chloroplast
+            const nucleusGeo = new THREE.IcosahedronGeometry(cellRadius * 0.4, 1);
+            const nucleusMat = new THREE.MeshStandardMaterial({
+                color: 0x00ff88,
+                emissive: 0x00ff88,
+                emissiveIntensity: 1.5,
+                transparent: true,
+                opacity: 0.8,
+                wireframe: true
+            });
+            const nucleus = new THREE.Mesh(nucleusGeo, nucleusMat);
+            membrane.add(nucleus);
+            
+            // Random position in space
+            const radius = 10 + Math.random() * 15;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.random() * Math.PI;
+            
+            membrane.position.x = radius * Math.sin(phi) * Math.cos(theta);
+            membrane.position.y = radius * Math.cos(phi);
+            membrane.position.z = radius * Math.sin(phi) * Math.sin(theta);
+            
+            membrane.userData = {
+                nucleus: nucleus,
+                baseRadius: cellRadius,
+                pulsePhase: Math.random() * Math.PI * 2,
+                thermalSpeed: 0.5 + Math.random() * 0.5,
+                photosynthesisRate: 0.01 + Math.random() * 0.02,
+                energyLevel: 0,
+                vertexOffsets: [],
+                originalPositions: []
+            };
+            
+            // Store original vertex positions for thermal animation
+            for (let i = 0; i < positions.count; i++) {
+                membrane.userData.originalPositions.push(
+                    new THREE.Vector3(
+                        positions.getX(i),
+                        positions.getY(i),
+                        positions.getZ(i)
+                    )
+                );
+                membrane.userData.vertexOffsets.push(Math.random() * Math.PI * 2);
+            }
+            
+            scene.add(membrane);
+            photoCells.push(membrane);
+            hyperspacialWeb.push(membrane);
+            
+            return membrane;
+        }
+
+        function createGoldenRatioImplosionCenter(position) {
+            // Creates a recursive implosion point based on phi
+            const implosionGroup = new THREE.Group();
+            implosionGroup.position.copy(position);
+            
+            // Create nested golden ratio spheres - fractal recursion
+            const layers = 7; // 7 layers representing harmonic resonance
+            
+            for (let i = 0; i < layers; i++) {
+                const scale = Math.pow(PHI_INVERSE, i); // Each layer scaled by 1/phi
+                const radius = 2 * scale;
+                
+                // Dodecahedron - most phi-based Platonic solid
+                const geo = new THREE.DodecahedronGeometry(radius, 0);
+                const hue = i / layers;
+                const mat = new THREE.MeshStandardMaterial({
+                    color: new THREE.Color().setHSL(hue, 0.8, 0.6),
+                    emissive: new THREE.Color().setHSL(hue, 0.9, 0.5),
+                    emissiveIntensity: 0.6,
+                    wireframe: true,
+                    transparent: true,
+                    opacity: 0.5 + (i / layers) * 0.3
+                });
+                
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.userData.layer = i;
+                mesh.userData.rotationSpeed = PHI / (10 + i * 2);
+                implosionGroup.add(mesh);
+            }
+            
+            implosionGroup.userData = {
+                implosionPhase: 0,
+                recursionDepth: layers,
+                phiResonance: 0,
+                gravityWell: true
+            };
+            
+            scene.add(implosionGroup);
+            recursiveImplosionCenters.push(implosionGroup);
+            hyperspacialWeb.push(implosionGroup);
+            
+            return implosionGroup;
+        }
+
+        function createGoldenSpiral(startPos, direction, turns = 3) {
+            // Create perspective room using golden ratio lines
+            const group = new THREE.Group();
+            
+            // Vanishing point (horizon)
+            const vanishingPoint = new THREE.Vector3(0, 0, -30);
+            
+            // Create 8 perspective lines from different starting points converging to vanishing point
+            const perspectiveLines = [];
+            const numLines = 8;
+            const radius = 8;
+            
+            for (let i = 0; i < numLines; i++) {
+                const angle = (i / numLines) * Math.PI * 2;
+                const x = Math.cos(angle) * radius;
+                const y = Math.sin(angle) * radius;
+                
+                // Front point (scaled by golden ratio)
+                const frontPoint = new THREE.Vector3(x * PHI, y * PHI, 5);
+                
+                // Create line from front to vanishing point
+                const linePoints = [];
+                const segments = 50;
+                for (let j = 0; j <= segments; j++) {
+                    const t = j / segments;
+                    // Non-linear interpolation using phi for perspective depth
+                    const phiT = Math.pow(t, PHI);
+                    const point = new THREE.Vector3().lerpVectors(frontPoint, vanishingPoint, phiT);
+                    linePoints.push(point);
+                }
+                
+                const lineGeo = new THREE.BufferGeometry().setFromPoints(linePoints);
+                const lineMat = new THREE.LineBasicMaterial({
+                    color: new THREE.Color().setHSL(i / numLines, 0.8, 0.6),
+                    transparent: true,
+                    opacity: 0.7,
+                    linewidth: 2
+                });
+                
+                const line = new THREE.Line(lineGeo, lineMat);
+                group.add(line);
+                perspectiveLines.push({ points: linePoints, angle: angle });
+            }
+            
+            // Create surfaces between adjacent perspective lines
+            for (let i = 0; i < numLines; i++) {
+                const line1 = perspectiveLines[i];
+                const line2 = perspectiveLines[(i + 1) % numLines];
+                
+                // Create surface geometry between two lines
+                const surfacePoints = [];
+                const segments = 50;
+                
+                for (let j = 0; j <= segments; j++) {
+                    surfacePoints.push(line1.points[j]);
+                    surfacePoints.push(line2.points[j]);
+                }
+                
+                const surfaceGeo = new THREE.BufferGeometry().setFromPoints(surfacePoints);
+                const indices = [];
+                for (let j = 0; j < segments; j++) {
+                    const a = j * 2;
+                    const b = j * 2 + 1;
+                    const c = (j + 1) * 2;
+                    const d = (j + 1) * 2 + 1;
+                    
+                    indices.push(a, b, c);
+                    indices.push(b, d, c);
+                }
+                surfaceGeo.setIndex(indices);
+                surfaceGeo.computeVertexNormals();
+                
+                const hue = i / numLines;
+                const surfaceMat = new THREE.MeshStandardMaterial({
+                    color: new THREE.Color().setHSL(hue, 0.7, 0.5),
+                    emissive: new THREE.Color().setHSL(hue, 0.8, 0.3),
+                    emissiveIntensity: 0.4,
+                    wireframe: true,
+                    transparent: true,
+                    opacity: 0.3,
+                    side: THREE.DoubleSide
+                });
+                
+                const surface = new THREE.Mesh(surfaceGeo, surfaceMat);
+                
+                // Store original positions for hyperspace stretch
+                surface.userData = {
+                    originalPositions: surfacePoints.map(p => p.clone()),
+                    surfaceIndex: i,
+                    hyperspacePhase: 0,
+                    hyperspaceSpeed: 0
+                };
+                
+                group.add(surface);
+            }
+            
+            group.position.copy(startPos);
+            group.userData = {
+                phiPath: true,
+                flowSpeed: PHI_INVERSE,
+                perspectiveLines: perspectiveLines,
+                isPerspectiveRoom: true,
+                surfaces: [],
+                hyperspaceActive: false,
+                hyperspaceIntensity: 0,
+                hyperspaceTriggerTimer: 5 + Math.random() * 5 // Random trigger
+            };
+            
+            // Store surface references for sphere rolling
+            group.children.forEach(child => {
+                if (child.type === 'Mesh') {
+                    group.userData.surfaces.push(child);
+                }
+            });
+            
+            scene.add(group);
+            goldenSpiralPaths.push(group);
+            
+            // Create rolling spheres for this room
+            createRollingSpheresForRoom(group, numLines);
+            
+            return group;
+        }
+        
+        function createRollingSpheresForRoom(room, numSurfaces) {
+            // Create initial parent cells that will divide
+            const initialCells = 2;
+            
+            for (let i = 0; i < numSurfaces; i++) {
+                for (let j = 0; j < initialCells; j++) {
+                    const radius = 0.8; // Start with larger cells
+                    const geometry = new THREE.SphereGeometry(radius, 16, 16);
+                    const hue = i / numSurfaces;
+                    const material = new THREE.MeshStandardMaterial({
+                        color: new THREE.Color().setHSL(hue, 0.8, 0.6),
+                        emissive: new THREE.Color().setHSL(hue, 0.9, 0.5),
+                        emissiveIntensity: 0.8,
+                        wireframe: true,
+                        transparent: true,
+                        opacity: 0.8
+                    });
+                    
+                    const sphere = new THREE.Mesh(geometry, material);
+                    
+                    sphere.userData = {
+                        room: room,
+                        surfaceIndex: i,
+                        progress: j * 0.3, // Stagger starting positions
+                        speed: 0.15,
+                        radius: radius,
+                        baseRadius: radius,
+                        rotationAxis: new THREE.Vector3(
+                            Math.random() - 0.5,
+                            Math.random() - 0.5,
+                            Math.random() - 0.5
+                        ).normalize(),
+                        generation: 1, // Cell division generation (1, 2, 4, 8)
+                        divisionTimer: 3 + Math.random() * 2, // Time until division
+                        maxGeneration: 8
+                    };
+                    
+                    scene.add(sphere);
+                    rollingSpheres.push(sphere);
+                }
+            }
+        }
+        
+        function divideCellSphere(parentSphere) {
+            // Cell division: create 2 daughter cells from 1 parent
+            const generation = parentSphere.userData.generation;
+            
+            // Stop dividing at generation 8
+            if (generation >= parentSphere.userData.maxGeneration) {
+                return;
+            }
+            
+            // Calculate new radius (each daughter is ~0.79x parent radius to maintain volume)
+            const newRadius = parentSphere.userData.baseRadius * Math.pow(0.79, Math.log2(generation));
+            const newGeneration = generation * 2;
+            
+            // Create 2 daughter cells
+            for (let i = 0; i < 2; i++) {
+                const geometry = new THREE.SphereGeometry(newRadius, 16, 16);
+                const material = parentSphere.material.clone();
+                const sphere = new THREE.Mesh(geometry, material);
+                
+                sphere.userData = {
+                    room: parentSphere.userData.room,
+                    surfaceIndex: parentSphere.userData.surfaceIndex,
+                    progress: parentSphere.userData.progress + (i - 0.5) * 0.05, // Offset slightly
+                    speed: parentSphere.userData.speed * (0.9 + Math.random() * 0.2),
+                    radius: newRadius,
+                    baseRadius: parentSphere.userData.baseRadius,
+                    rotationAxis: new THREE.Vector3(
+                        Math.random() - 0.5,
+                        Math.random() - 0.5,
+                        Math.random() - 0.5
+                    ).normalize(),
+                    generation: newGeneration,
+                    divisionTimer: 2 + Math.random() * 3,
+                    maxGeneration: parentSphere.userData.maxGeneration
+                };
+                
+                sphere.position.copy(parentSphere.position);
+                scene.add(sphere);
+                rollingSpheres.push(sphere);
+            }
+        }
+
+        function createFractalDNAHelix(position) {
+            // DNA structured by golden ratio - Winter's key insight
+            const helixGroup = new THREE.Group();
+            helixGroup.position.copy(position);
+            
+            const height = 8;
+            const radius = 1;
+            const turns = 5;
+            const segments = 100;
+            
+            // Two strands with phi-based twist
+            for (let strand = 0; strand < 2; strand++) {
+                const points = [];
+                
+                for (let i = 0; i <= segments; i++) {
+                    const t = i / segments;
+                    const y = t * height - height / 2;
+                    
+                    // Golden ratio angle: 222.5 degrees per base pair
+                    const angle = (t * turns * Math.PI * 2) + (strand * Math.PI) + (t * DNA_PHI_ANGLE * Math.PI / 180);
+                    
+                    // Radius modulated by phi
+                    const r = radius * (1 + Math.sin(t * Math.PI * 2 * PHI) * 0.2);
+                    
+                    const x = Math.cos(angle) * r;
+                    const z = Math.sin(angle) * r;
+                    
+                    points.push(new THREE.Vector3(x, y, z));
+                }
+                
+                const geometry = new THREE.BufferGeometry().setFromPoints(points);
+                const material = new THREE.LineBasicMaterial({
+                    color: strand === 0 ? 0x00ffff : 0xff00ff,
+                    transparent: true,
+                    opacity: 0.7,
+                    linewidth: 2
+                });
+                
+                const helix = new THREE.Line(geometry, material);
+                helixGroup.add(helix);
+                
+                // Add base pair connections at phi intervals
+                for (let i = 0; i < segments; i += Math.floor(segments / (turns * PHI))) {
+                    if (i < points.length - 1) {
+                        const basePairGeo = new THREE.SphereGeometry(0.1, 8, 8);
+                        const basePairMat = new THREE.MeshBasicMaterial({
+                            color: 0xffff00,
+                            emissive: 0xffff00,
+                            emissiveIntensity: 1
+                        });
+                        const basePair = new THREE.Mesh(basePairGeo, basePairMat);
+                        basePair.position.copy(points[i]);
+                        helixGroup.add(basePair);
+                    }
+                }
+            }
+            
+            helixGroup.userData = {
+                dnaStructure: true,
+                phiAngle: DNA_PHI_ANGLE,
+                lifeForce: true
+            };
+            
+            scene.add(helixGroup);
+            hyperspacialWeb.push(helixGroup);
+            
+            return helixGroup;
+        }
+
+        function applyGoldenRatioPhysics(obj) {
+            // Apply phi-based attraction and recursion forces
+            recursiveImplosionCenters.forEach(center => {
+                const toCenter = new THREE.Vector3().subVectors(center.position, obj.position);
+                const distance = toCenter.length();
+                
+                if (distance > 0.1) {
+                    // Gravity as implosion - inversely proportional to phi-scaled distance
+                    const phiDistance = distance / PHI;
+                    const gravityForce = (PHI - 1) / (phiDistance * phiDistance);
+                    
+                    toCenter.normalize().multiplyScalar(gravityForce * 0.0001);
+                    
+                    if (obj.userData.velocity) {
+                        obj.userData.velocity.add(toCenter);
+                    }
+                    
+                    // Consciousness field - angular momentum around implosion center
+                    if (center.userData.phiResonance > 0.5) {
+                        const tangent = new THREE.Vector3(-toCenter.z, 0, toCenter.x);
+                        tangent.multiplyScalar(0.0001 * PHI_INVERSE);
+                        if (obj.userData.velocity) {
+                            obj.userData.velocity.add(tangent);
+                        }
+                    }
+                }
+            });
+        }
+
+        function createHolographicObject() {
+            // Create morphing 4D tesseract-like structure
+            const geometry = new THREE.IcosahedronGeometry(2, 1);
+            const material = new THREE.MeshStandardMaterial({
+                color: 0x00ffff,
+                emissive: 0x00ffff,
+                emissiveIntensity: 0.5,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.7
+            });
+            
+            holographicObject = new THREE.Mesh(geometry, material);
+            holographicObject.position.set(-4, 3, -2);
+            holographicObject.userData.type = 'sender';
+            scene.add(holographicObject);
+            
+            // Add inner rotating core
+            const coreGeo = new THREE.OctahedronGeometry(1, 0);
+            const coreMat = new THREE.MeshStandardMaterial({
+                color: 0xff00ff,
+                emissive: 0xff00ff,
+                emissiveIntensity: 0.8,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.5
+            });
+            
+            const core = new THREE.Mesh(coreGeo, coreMat);
+            holographicObject.add(core);
+            holographicObject.userData.core = core;
+            
+            // Add orbiting points
+            const points = [];
+            for (let i = 0; i < 20; i++) {
+                const pointGeo = new THREE.SphereGeometry(0.1, 8, 8);
+                const pointMat = new THREE.MeshBasicMaterial({
+                    color: 0x00ffff,
+                    emissive: 0x00ffff,
+                    emissiveIntensity: 1
+                });
+                const point = new THREE.Mesh(pointGeo, pointMat);
+                const angle = (i / 20) * Math.PI * 2;
+                point.position.set(Math.cos(angle) * 2.5, Math.sin(angle) * 2.5, Math.sin(angle * 2) * 2.5);
+                holographicObject.add(point);
+                points.push(point);
+            }
+            holographicObject.userData.points = points;
+        }
+
+        function createFourthDimensionalNode() {
+            // Create second 4D node with different geometry
+            const geometry = new THREE.DodecahedronGeometry(2, 0);
+            const material = new THREE.MeshStandardMaterial({
+                color: 0xff6600,
+                emissive: 0xff6600,
+                emissiveIntensity: 0.5,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.7
+            });
+            
+            fourthDimensionalNode = new THREE.Mesh(geometry, material);
+            fourthDimensionalNode.position.set(4, 3, -2);
+            fourthDimensionalNode.userData.type = 'receiver';
+            scene.add(fourthDimensionalNode);
+            
+            // Add hypercube-like inner structure
+            const innerGeo = new THREE.BoxGeometry(1.5, 1.5, 1.5);
+            const innerMat = new THREE.MeshStandardMaterial({
+                color: 0xffff00,
+                emissive: 0xffff00,
+                emissiveIntensity: 0.8,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.5
+            });
+            
+            const inner = new THREE.Mesh(innerGeo, innerMat);
+            fourthDimensionalNode.add(inner);
+            fourthDimensionalNode.userData.inner = inner;
+            
+            // Add energy tendrils
+            const tendrils = [];
+            for (let i = 0; i < 12; i++) {
+                const angle = (i / 12) * Math.PI * 2;
+                const tendrilPoints = [];
+                for (let j = 0; j < 10; j++) {
+                    const t = j / 10;
+                    const radius = 2 + t * 1.5;
+                    const height = Math.sin(t * Math.PI) * 1;
+                    tendrilPoints.push(new THREE.Vector3(
+                        Math.cos(angle + t) * radius,
+                        height,
+                        Math.sin(angle + t) * radius
+                    ));
+                }
+                const tendrilGeo = new THREE.BufferGeometry().setFromPoints(tendrilPoints);
+                const tendril = new THREE.Line(tendrilGeo, new THREE.LineBasicMaterial({ 
+                    color: 0xff6600,
+                    transparent: true,
+                    opacity: 0.6
+                }));
+                fourthDimensionalNode.add(tendril);
+                tendrils.push(tendril);
+            }
+            fourthDimensionalNode.userData.tendrils = tendrils;
+        }
+
+        function createDialogueParticle(from, to) {
+            // Create abstract communication particle
+            const geo = new THREE.SphereGeometry(0.2, 8, 8);
+            const mat = new THREE.MeshBasicMaterial({
+                color: new THREE.Color().lerpColors(
+                    new THREE.Color(0x00ffff),
+                    new THREE.Color(0xff6600),
+                    Math.random()
+                ),
+                transparent: true,
+                opacity: 1
+            });
+            
+            const particle = new THREE.Mesh(geo, mat);
+            particle.position.copy(from);
+            
+            // Add trail
+            const trailPoints = [from.clone(), from.clone()];
+            const trailGeo = new THREE.BufferGeometry().setFromPoints(trailPoints);
+            const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({
+                color: particle.material.color,
+                transparent: true,
+                opacity: 0.5
+            }));
+            scene.add(trail);
+            
+            particle.userData = {
+                target: to.clone(),
+                progress: 0,
+                trail: trail,
+                trailPoints: trailPoints
+            };
+            
+            scene.add(particle);
+            dialogueParticles.push(particle);
+        }
+
+        function spawnIncomingThread() {
+            // Random colorful thread from above
+            const colors = [
+                0xff0000, 0x00ff00, 0x0000ff, 0xffff00, 0xff00ff, 0x00ffff,
+                0xff6600, 0x9900ff, 0xff1493, 0x00ff88, 0xffd700, 0xff69b4
+            ];
+            
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            
+            // Position above the weaver area (between the two nodes)
+            const weaverCenter = new THREE.Vector3().lerpVectors(
+                holographicObject.position,
+                fourthDimensionalNode.position,
+                0.5
+            );
+            
+            const startX = weaverCenter.x + (Math.random() - 0.5) * 4;
+            const startZ = weaverCenter.z + (Math.random() - 0.5) * 4;
+            const startY = 10 + Math.random() * 5;
+            
+            const points = [
+                new THREE.Vector3(startX, startY, startZ),
+                new THREE.Vector3(startX, startY, startZ)
+            ];
+            
+            const geometry = new THREE.BufferGeometry().setFromPoints(points);
+            const material = new THREE.LineBasicMaterial({
+                color: color,
+                transparent: true,
+                opacity: 0.8,
+                linewidth: 2
+            });
+            
+            const thread = new THREE.Line(geometry, material);
+            thread.userData = {
+                startPos: new THREE.Vector3(startX, startY, startZ),
+                targetY: weaverCenter.y + 0.5, // Just above weaver
+                currentLength: 0,
+                maxLength: startY - weaverCenter.y,
+                speed: 0.02 + Math.random() * 0.02,
+                phase: Math.random() * Math.PI * 2,
+                color: color,
+                woven: false
+            };
+            
+            scene.add(thread);
+            incomingThreads.push(thread);
+        }
+
+        function createWovenOutput(thread) {
+            // Add thread to current carpet being woven
+            if (!currentCarpet) {
+                startNewCarpet();
+            }
+            
+            currentCarpet.userData.threads.push({
+                color: new THREE.Color(thread.userData.color),
+                addedTime: performance.now()
+            });
+        }
+
+        function startNewCarpet() {
+            const weaverCenter = new THREE.Vector3().lerpVectors(
+                holographicObject.position,
+                fourthDimensionalNode.position,
+                0.5
+            );
+            
+            // Create carpet as a plane that will grow
+            const carpetGroup = new THREE.Group();
+            carpetGroup.position.set(weaverCenter.x, weaverCenter.y - 1, weaverCenter.z);
+            
+            currentCarpet = carpetGroup;
+            currentCarpet.userData = {
+                threads: [],
+                length: 0,
+                width: 2,
+                segments: [],
+                startTime: performance.now(),
+                flying: false,
+                flyProgress: 0
+            };
+            
+            scene.add(currentCarpet);
+            flyingCarpets.push(currentCarpet);
+        }
+
+        function updateCarpetGeometry(carpet) {
+            // Clear existing geometry
+            carpet.children.forEach(child => {
+                if (child.geometry) child.geometry.dispose();
+                if (child.material) child.material.dispose();
+            });
+            carpet.clear();
+            
+            const length = carpet.userData.length;
+            const width = carpet.userData.width;
+            const widthSegments = 20;
+            const lengthSegments = Math.max(2, Math.floor(length * 4));
+            
+            // Create intricate woven mesh
+            const geometry = new THREE.PlaneGeometry(width, length, widthSegments, lengthSegments);
+            const positions = geometry.attributes.position;
+            const colors = new Float32Array(positions.count * 3);
+            
+            // Apply thread colors in weave pattern
+            for (let i = 0; i < positions.count; i++) {
+                const x = positions.getX(i);
+                const y = positions.getY(i);
+                
+                // Get thread color based on position
+                const threadIndex = Math.floor((y + length / 2) / length * carpet.userData.threads.length);
+                const thread = carpet.userData.threads[Math.max(0, Math.min(threadIndex, carpet.userData.threads.length - 1))];
+                
+                if (thread) {
+                    // Create weave pattern with thread colors
+                    const weavePattern = Math.floor((x + width / 2) * 3) % 2;
+                    const crossPattern = Math.floor((y + length / 2) * 3) % 2;
+                    const brightness = (weavePattern + crossPattern) % 2 === 0 ? 1 : 0.7;
+                    
+                    colors[i * 3] = thread.color.r * brightness;
+                    colors[i * 3 + 1] = thread.color.g * brightness;
+                    colors[i * 3 + 2] = thread.color.b * brightness;
+                } else {
+                    colors[i * 3] = 0.8;
+                    colors[i * 3 + 1] = 0.8;
+                    colors[i * 3 + 2] = 0.8;
+                }
+            }
+            
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            
+            const material = new THREE.MeshToonMaterial({
+                vertexColors: true,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.9
+            });
+            
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.rotation.x = Math.PI / 2; // Lay flat
+            
+            // Add edges for hand-drawn look
+            const edges = new THREE.EdgesGeometry(geometry);
+            const edgeMaterial = new THREE.LineBasicMaterial({ 
+                color: 0x000000, 
+                linewidth: 1,
+                transparent: true,
+                opacity: 0.4
+            });
+            const edgeLines = new THREE.LineSegments(edges, edgeMaterial);
+            edgeLines.rotation.x = Math.PI / 2;
+            
+            carpet.add(mesh);
+            carpet.add(edgeLines);
+            
+            // Add fringe at the end
+            if (length > 2) {
+                for (let i = 0; i < 10; i++) {
+                    const fringeX = (i / 9 - 0.5) * width;
+                    const fringeGeometry = new THREE.BufferGeometry().setFromPoints([
+                        new THREE.Vector3(fringeX, 0, -length / 2),
+                        new THREE.Vector3(fringeX, 0, -length / 2 - 0.3)
+                    ]);
+                    
+                    const threadIndex = Math.floor(i / 10 * carpet.userData.threads.length);
+                    const fringeColor = carpet.userData.threads[threadIndex]?.color || new THREE.Color(0xffffff);
+                    
+                    const fringeMaterial = new THREE.LineBasicMaterial({ 
+                        color: fringeColor,
+                        linewidth: 2 
+                    });
+                    const fringe = new THREE.Line(fringeGeometry, fringeMaterial);
+                    carpet.add(fringe);
+                }
+            }
+        }
+
+        function createConnectionStrings() {
+            // Create multiple rubber-like strings
+            for (let i = 0; i < 8; i++) {
+                const segments = 30;
+                const points = [];
+                
+                // Initialize points between the two nodes
+                for (let j = 0; j <= segments; j++) {
+                    const t = j / segments;
+                    const pos = new THREE.Vector3().lerpVectors(
+                        holographicObject.position,
+                        fourthDimensionalNode.position,
+                        t
+                    );
+                    points.push(pos);
+                }
+                
+                const geometry = new THREE.BufferGeometry().setFromPoints(points);
+                const material = new THREE.LineBasicMaterial({
+                    color: new THREE.Color().lerpColors(
+                        new THREE.Color(0x00ffff),
+                        new THREE.Color(0xff6600),
+                        i / 8
+                    ),
+                    transparent: true,
+                    opacity: 0.4,
+                    linewidth: 2
+                });
+                
+                const string = new THREE.Line(geometry, material);
+                string.userData = {
+                    segments: segments,
+                    offset: (i / 8) * Math.PI * 2,
+                    basePoints: points.map(p => p.clone())
+                };
+                
+                scene.add(string);
+                connectionStrings.push(string);
+            }
+        }
+
+        function spawnObject() {
+            if (spawnedObjects.length > 40) return; // Limit spawned objects
+            
+            const types = ['box', 'sphere', 'tetra', 'torus', 'octahedron', 'icosahedron'];
+            const type = types[Math.floor(Math.random() * types.length)];
+            
+            let geometry;
+            switch(type) {
+                case 'box':
+                    geometry = new THREE.BoxGeometry(0.5, 0.5, 0.5);
+                    break;
+                case 'sphere':
+                    geometry = new THREE.SphereGeometry(0.3, 8, 8);
+                    break;
+                case 'tetra':
+                    geometry = new THREE.TetrahedronGeometry(0.4);
+                    break;
+                case 'torus':
+                    geometry = new THREE.TorusGeometry(0.3, 0.1, 8, 12);
+                    break;
+                case 'octahedron':
+                    geometry = new THREE.OctahedronGeometry(0.4);
+                    break;
+                case 'icosahedron':
+                    geometry = new THREE.IcosahedronGeometry(0.4);
+                    break;
+            }
+            
+            // Color influenced by which node is active
+            const dialogueInfluence = dialogueParticles.length > 0 ? 0.7 : 0.3;
+            const color = new THREE.Color().lerpColors(
+                new THREE.Color(0x00ffff),
+                new THREE.Color(0xff6600),
+                dialogueInfluence
+            );
+            
+            const material = new THREE.MeshToonMaterial({
+                color: color,
+                transparent: true,
+                opacity: 0.8
+            });
+            
+            const mesh = new THREE.Mesh(geometry, material);
+            
+            // Spawn between both nodes influenced by dialogue
+            const spawnPos = new THREE.Vector3();
+            if (Math.random() > 0.5 && fourthDimensionalNode) {
+                spawnPos.lerpVectors(
+                    holographicObject.position,
+                    fourthDimensionalNode.position,
+                    Math.random()
+                );
+            } else {
+                spawnPos.copy(holographicObject.position);
+            }
+            mesh.position.copy(spawnPos);
+            
+            // Velocity influenced by node positions
+            const direction = new THREE.Vector3().subVectors(
+                fourthDimensionalNode.position,
+                holographicObject.position
+            ).normalize();
+            
+            mesh.userData.velocity = new THREE.Vector3(
+                direction.x * 0.05 + (Math.random() - 0.5) * 0.1,
+                (Math.random() - 0.5) * 0.1 + 0.05,
+                direction.z * 0.05 + (Math.random() - 0.5) * 0.1
+            );
+            
+            mesh.userData.rotation = new THREE.Vector3(
+                Math.random() * 0.1,
+                Math.random() * 0.1,
+                Math.random() * 0.1
+            );
+            
+            mesh.userData.life = 0;
+            mesh.userData.attractedTo = Math.random() > 0.5 ? 'sender' : 'receiver';
+            mesh.castShadow = true;
+            
+            // Add edges for toon style
+            const edges = new THREE.EdgesGeometry(geometry);
+            const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x000000 }));
+            mesh.add(line);
+            
+            scene.add(mesh);
+            spawnedObjects.push(mesh);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            const time = clock.getElapsedTime();
+            const delta = clock.getDelta();
+            
+            // Spawn hyperspace beams randomly
+            if (Math.random() < 0.02) {
+                createHyperspaceBeam();
+            }
+            
+            // Animate hyperspace beams
+            for (let i = hyperspaceBeams.length - 1; i >= 0; i--) {
+                const beam = hyperspaceBeams[i];
+                beam.userData.life += delta;
+                
+                const lifeRatio = beam.userData.life / beam.userData.maxLife;
+                
+                // Move beam toward target
+                beam.position.add(beam.userData.direction.clone().multiplyScalar(beam.userData.speed * delta));
+                
+                // Scale based on life with smooth curves
+                if (lifeRatio < 0.3) {
+                    // Smooth grow in
+                    const t = lifeRatio / 0.3;
+                    const smoothT = t * t * (3 - 2 * t); // Smoothstep
+                    beam.scale.y = smoothT;
+                    beam.material.uniforms.opacity.value = smoothT;
+                } else if (lifeRatio > 0.7) {
+                    // Smooth fade out
+                    const t = (1 - lifeRatio) / 0.3;
+                    const smoothT = t * t * (3 - 2 * t); // Smoothstep
+                    beam.scale.y = smoothT;
+                    beam.material.uniforms.opacity.value = smoothT * 0.8;
+                } else {
+                    beam.scale.y = 1;
+                    beam.material.uniforms.opacity.value = 0.8;
+                }
+                
+                // Smooth pulsing emissive
+                const emissivePulse = 2 + Math.sin(time * 8 + i) * 0.8;
+                beam.material.uniforms.emissiveIntensity.value = emissivePulse;
+                
+                // Smooth color shift
+                const hue = (beam.userData.hue + time * 0.3) % 1.0;
+                beam.material.uniforms.baseColor.value.setHSL(hue, 0.8, 0.6);
+                beam.material.uniforms.emissiveColor.value.setHSL(hue, 1.0, 0.8);
+                
+                // Subtle rotation for organic feel
+                beam.rotation.z += delta * 0.5;
+                
+                // Remove when expired
+                if (beam.userData.life >= beam.userData.maxLife) {
+                    scene.remove(beam);
+                    if (beam.geometry) beam.geometry.dispose();
+                    if (beam.material) beam.material.dispose();
+                    hyperspaceBeams.splice(i, 1);
+                }
+            }
+            
+            // Subtle fog pulsing for depth
+            const vertigoPulse = Math.sin(time * 0.5) * 0.5 + 0.5;
+            const fogNear = 25 + vertigoPulse * 10;
+            const fogFar = 70 + vertigoPulse * 20;
+            scene.fog.near = fogNear;
+            scene.fog.far = fogFar;
+            
+            // Camera subtle zoom pulse for vertigo effect
+            const fovPulse = 60 + Math.sin(time * 0.8) * 3;
+            camera.fov = fovPulse;
+            camera.updateProjectionMatrix();
+            
+            // Animate colored lights to create dynamic reflections
+            if (scene.userData.coloredLights) {
+                scene.userData.coloredLights.forEach((light, i) => {
+                    const radius = 12 + Math.sin(time * 0.5 + i) * 3;
+                    const angle = time * (0.3 + i * 0.2) + i * Math.PI * 2 / 3;
+                    light.position.x = Math.cos(angle) * radius;
+                    light.position.z = Math.sin(angle) * radius;
+                    light.position.y = 5 + Math.sin(time * 0.7 + i) * 3;
+                    
+                    // Pulse intensity
+                    light.intensity = 1 + Math.sin(time * 2 + i) * 0.5;
+                });
+            }
+            
+            if (holographicObject) {
+                // Morph the holographic object
+                holographicObject.rotation.x = time * 0.5;
+                holographicObject.rotation.y = time * 0.7;
+                holographicObject.rotation.z = time * 0.3;
+                
+                // Morph scale in 4D-like way
+                const scale = 1 + Math.sin(time * 2) * 0.3;
+                holographicObject.scale.set(scale, scale * 1.2, scale);
+                
+                // Rotate inner core
+                if (holographicObject.userData.core) {
+                    holographicObject.userData.core.rotation.x = -time * 2;
+                    holographicObject.userData.core.rotation.y = -time * 1.5;
+                }
+                
+                // Animate orbiting points
+                if (holographicObject.userData.points) {
+                    holographicObject.userData.points.forEach((point, i) => {
+                        const angle = time + (i / 20) * Math.PI * 2;
+                        const radius = 2.5 + Math.sin(time * 2 + i) * 0.5;
+                        point.position.x = Math.cos(angle) * radius;
+                        point.position.y = Math.sin(angle * 1.5) * radius;
+                        point.position.z = Math.sin(angle * 2) * radius;
+                    });
+                }
+            }
+            
+            if (fourthDimensionalNode) {
+                // Counter-rotate for dialogue effect
+                fourthDimensionalNode.rotation.x = -time * 0.6;
+                fourthDimensionalNode.rotation.y = -time * 0.8;
+                fourthDimensionalNode.rotation.z = time * 0.4;
+                
+                // Pulsing scale
+                const pulse = 1 + Math.cos(time * 3) * 0.2;
+                fourthDimensionalNode.scale.set(pulse, pulse * 0.9, pulse);
+                
+                // Rotate inner hypercube
+                if (fourthDimensionalNode.userData.inner) {
+                    fourthDimensionalNode.userData.inner.rotation.x = time * 3;
+                    fourthDimensionalNode.userData.inner.rotation.y = time * 2;
+                    fourthDimensionalNode.userData.inner.rotation.z = time * 1;
+                }
+                
+                // Animate tendrils
+                if (fourthDimensionalNode.userData.tendrils) {
+                    fourthDimensionalNode.userData.tendrils.forEach((tendril, i) => {
+                        tendril.rotation.y = time + (i / 12) * Math.PI * 2;
+                    });
+                }
+            }
+            
+            // Animate golden ratio implosion centers - recursive fractal motion
+            recursiveImplosionCenters.forEach((center, idx) => {
+                center.userData.implosionPhase += delta * PHI_INVERSE;
+                
+                // Animate each nested layer with phi-based recursion
+                center.children.forEach((layer, i) => {
+                    // Counter-rotating layers based on golden ratio
+                    const direction = i % 2 === 0 ? 1 : -1;
+                    layer.rotation.x += layer.userData.rotationSpeed * direction;
+                    layer.rotation.y += layer.userData.rotationSpeed * PHI * direction;
+                    layer.rotation.z += layer.userData.rotationSpeed * PHI_INVERSE * direction;
+                    
+                    // Breathing/implosion motion
+                    const breathe = Math.sin(center.userData.implosionPhase + i * PHI) * 0.1 + 1;
+                    layer.scale.setScalar(breathe);
+                    
+                    // Update opacity based on recursion depth
+                    const phiPulse = Math.sin(time * PHI + i) * 0.2 + 0.5;
+                    layer.material.opacity = (0.3 + (i / 7) * 0.4) * phiPulse;
+                });
+                
+                // Phi resonance builds up over time
+                center.userData.phiResonance = (Math.sin(time * PHI_INVERSE) + 1) / 2;
+                
+                // Gentle orbital motion
+                center.position.y += Math.sin(time * PHI_INVERSE + idx) * 0.01;
+            });
+            
+            // Animate DNA helices - life force spiraling
+            scene.children.forEach(child => {
+                if (child.userData && child.userData.dnaStructure) {
+                    // Rotate entire helix
+                    child.rotation.y = time * PHI_INVERSE;
+                    
+                    // Base pairs pulse with phi rhythm
+                    child.children.forEach((basePair, i) => {
+                        if (basePair.geometry && basePair.geometry.type === 'SphereGeometry') {
+                            const pulse = Math.sin(time * PHI + i * PHI_INVERSE) * 0.3 + 1;
+                            basePair.scale.setScalar(pulse);
+                            
+                            // Glow intensity
+                            if (basePair.material.emissiveIntensity !== undefined) {
+                                basePair.material.emissiveIntensity = pulse;
+                            }
+                        }
+                    });
+                }
+            });
+            
+            // Animate perspective rooms - golden ratio architecture with HYPERSPACE
+            goldenSpiralPaths.forEach((room, idx) => {
+                if (room.userData.isPerspectiveRoom) {
+                    // Hyperspace trigger countdown
+                    room.userData.hyperspaceTriggerTimer -= delta;
+                    
+                    if (room.userData.hyperspaceTriggerTimer <= 0 && !room.userData.hyperspaceActive) {
+                        // Trigger hyperspace jump
+                        room.userData.hyperspaceActive = true;
+                        room.userData.hyperspaceIntensity = 0;
+                    }
+                    
+                    // Hyperspace animation
+                    if (room.userData.hyperspaceActive) {
+                        room.userData.hyperspaceIntensity += delta * 2.0;
+                        
+                        if (room.userData.hyperspaceIntensity >= 1.5) {
+                            // Reset after hyperspace jump
+                            room.userData.hyperspaceActive = false;
+                            room.userData.hyperspaceIntensity = 0;
+                            room.userData.hyperspaceTriggerTimer = 5 + Math.random() * 5;
+                        }
+                    }
+                    
+                    const hyperspaceStretch = room.userData.hyperspaceIntensity;
+                    
+                    // Rotate entire room - faster during hyperspace
+                    const rotSpeed = delta * PHI_INVERSE * 0.1 * (1 + hyperspaceStretch * 5);
+                    room.rotation.y += rotSpeed;
+                    room.rotation.x = Math.sin(time * 0.3 + idx) * 0.1 * (1 + hyperspaceStretch * 2);
+                    
+                    // Breathing motion - more intense during hyperspace
+                    const breathe = 1 + Math.sin(time * PHI_INVERSE + idx) * 0.05 * (1 + hyperspaceStretch * 3);
+                    room.scale.setScalar(breathe);
+                    
+                    // Animate surfaces with HYPERSPACE STRETCH
+                    room.children.forEach((child, i) => {
+                        if (child.material && child.userData) {
+                            // Color flow along perspective - INTENSE during hyperspace
+                            const flowPhase = time * PHI_INVERSE * (1 + hyperspaceStretch * 10);
+                            const hue = (flowPhase + i * 0.125 + idx * 0.5) % 1.0;
+                            child.material.color.setHSL(hue, 0.7 + hyperspaceStretch * 0.3, 0.5 + hyperspaceStretch * 0.3);
+                            
+                            if (child.material.emissive) {
+                                child.material.emissive.setHSL(hue, 0.8, 0.3 + hyperspaceStretch * 0.5);
+                            }
+                            
+                            // Pulsing opacity - brighter during hyperspace
+                            const depthPulse = Math.sin(time * 2 + i * 0.3) * 0.15 + 0.35;
+                            child.material.opacity = depthPulse * (1 + hyperspaceStretch * 2);
+                            
+                            // Emissive intensity BLAST during hyperspace
+                            if (child.material.emissiveIntensity !== undefined) {
+                                child.material.emissiveIntensity = (0.2 + Math.sin(time * 1.5 + i * 0.5) * 0.3) * 
+                                    (1 + hyperspaceStretch * 5);
+                            }
+                            
+                            // HYPERSPACE STRETCH - elongate surfaces toward vanishing point
+                            if (hyperspaceStretch > 0 && child.userData.originalPositions) {
+                                const positions = child.geometry.attributes.position;
+                                const original = child.userData.originalPositions;
+                                
+                                for (let v = 0; v < positions.count; v++) {
+                                    const origPoint = original[v];
+                                    
+                                    // Calculate depth (distance to vanishing point)
+                                    const depth = (origPoint.z + 30) / 35; // Normalize depth (0 at front, 1 at vanishing)
+                                    
+                                    // Stretch factor increases with depth - creates hyperspace tunnel effect
+                                    const stretchFactor = 1 + depth * hyperspaceStretch * 20;
+                                    
+                                    // Apply stretch toward vanishing point
+                                    const stretched = origPoint.clone();
+                                    stretched.z = origPoint.z - (depth * hyperspaceStretch * 50); // Pull toward vanishing point
+                                    stretched.x *= (1 - depth * hyperspaceStretch * 0.5); // Compress horizontally
+                                    stretched.y *= (1 - depth * hyperspaceStretch * 0.5); // Compress vertically
+                                    
+                                    positions.setXYZ(v, stretched.x, stretched.y, stretched.z);
+                                }
+                                
+                                positions.needsUpdate = true;
+                                child.geometry.computeVertexNormals();
+                            }
+                        }
+                    });
+                } else {
+                    // Original spiral animation for non-room spirals
+                    const flowPhase = time * room.userData.flowSpeed;
+                    const hue = (flowPhase + idx * 0.3) % 1.0;
+                    
+                    if (room.material) {
+                        room.material.color.setHSL(hue, 0.9, 0.6);
+                        room.material.opacity = Math.sin(time * PHI + idx) * 0.3 + 0.5;
+                    }
+                }
+            });
+            
+            // Animate abstract objects
+            if (scene.userData.abstractObjects) {
+                scene.userData.abstractObjects.forEach((obj, i) => {
+                    // Rotation
+                    obj.rotation.x += obj.userData.rotationSpeed.x;
+                    obj.rotation.y += obj.userData.rotationSpeed.y;
+                    obj.rotation.z += obj.userData.rotationSpeed.z;
+                    
+                    // Floating motion
+                    const floatOffset = time * obj.userData.floatSpeed + obj.userData.floatOffset;
+                    obj.position.y += Math.sin(floatOffset) * 0.02;
+                    
+                    // Apply golden ratio physics
+                    applyGoldenRatioPhysics(obj);
+                });
+            }
+            
+            // Spawn dimensional rifts randomly
+            if (Math.random() < 0.015) {
+                createDimensionalRift();
+            }
+            
+            // Update dimensional rifts - pop in and out, ripping through space
+            webConnections.forEach((rift, idx) => {
+                if (rift.userData.isDimensionalRift) {
+                    rift.userData.lifeTime += delta;
+                    const life = rift.userData.lifeTime;
+                    const maxLife = rift.userData.maxLife;
+                    const phase = life / maxLife;
+                    
+                    // Pop in and out smoothly
+                    let scale;
+                    if (phase < 0.2) {
+                        // Pop in
+                        scale = phase / 0.2;
+                    } else if (phase > 0.8) {
+                        // Pop out
+                        scale = (1 - phase) / 0.2;
+                    } else {
+                        // Fully visible, but breathing
+                        scale = 1 + Math.sin(life * 3) * 0.15;
+                    }
+                    
+                    rift.scale.set(scale, scale, scale);
+                    
+                    // Dreamlike floating and rotation
+                    rift.position.y += Math.sin(life * 2) * delta * 2;
+                    rift.position.x += Math.cos(life * 1.5) * delta * 0.5;
+                    rift.position.z += Math.sin(life * 1.7) * delta * 0.5;
+                    
+                    rift.rotation.x += delta * 0.3;
+                    rift.rotation.y += delta * 0.5 * PHI_INVERSE;
+                    rift.rotation.z += Math.sin(life * 2) * delta * 0.2;
+                    
+                    // Vertex distortion - tearing effect
+                    const positions = rift.geometry.attributes.position;
+                    if (positions && rift.userData.originalPositions) {
+                        const original = rift.userData.originalPositions;
+                        const tearIntensity = Math.sin(life * 4) * 0.5 + 0.5;
+                        
+                        for (let v = 0; v < positions.count; v++) {
+                            const vx = v * 3;
+                            const vy = vx + 1;
+                            const vz = vx + 2;
+                            
+                            // Ripping distortion from edges
+                            const x = original[vx];
+                            const y = original[vy];
+                            const distFromCenter = Math.sqrt(x * x + y * y);
+                            
+                            const tear = Math.sin(life * 5 + v * 0.5) * distFromCenter * tearIntensity * 0.3;
+                            const wave = Math.cos(life * 3 + v * 0.3) * 0.2;
+                            
+                            positions.array[vx] = original[vx] + tear * Math.cos(v);
+                            positions.array[vy] = original[vy] + tear * Math.sin(v);
+                            positions.array[vz] = original[vz] + wave + Math.sin(life * 4 + v) * 0.1;
+                        }
+                        positions.needsUpdate = true;
+                    }
+                    
+                    // Color shift - otherworldly
+                    const hue = (life * 0.3 + rift.userData.hueOffset) % 1.0;
+                    rift.material.color.setHSL(hue, 0.8, 0.6);
+                    rift.material.emissive.setHSL(hue, 0.9, 0.4);
+                    
+                    // Opacity breathing
+                    rift.material.opacity = (0.4 + Math.sin(life * 3) * 0.2) * scale;
+                    rift.material.emissiveIntensity = (0.5 + Math.sin(life * 4) * 0.3) * scale;
+                    
+                    // Remove when life expires
+                    if (phase >= 1) {
+                        scene.remove(rift);
+                        if (rift.geometry) rift.geometry.dispose();
+                        if (rift.material) rift.material.dispose();
+                        webConnections.splice(idx, 1);
+                    }
+                }
+            });
+            
+            // Animate rolling spheres on perspective surfaces with cell division
+            for (let idx = rollingSpheres.length - 1; idx >= 0; idx--) {
+                const sphere = rollingSpheres[idx];
+                const room = sphere.userData.room;
+                
+                if (room && room.userData.perspectiveLines) {
+                    const surfaceIndex = sphere.userData.surfaceIndex;
+                    const line1 = room.userData.perspectiveLines[surfaceIndex];
+                    const line2 = room.userData.perspectiveLines[(surfaceIndex + 1) % room.userData.perspectiveLines.length];
+                    
+                    if (line1 && line2) {
+                        // Update progress along surface
+                        sphere.userData.progress += delta * sphere.userData.speed;
+                        if (sphere.userData.progress > 1) {
+                            sphere.userData.progress = 0; // Loop back to start
+                        }
+                        
+                        const t = sphere.userData.progress;
+                        const pointIndex = Math.floor(t * (line1.points.length - 1));
+                        
+                        if (line1.points[pointIndex] && line2.points[pointIndex]) {
+                            // Interpolate between two adjacent perspective lines
+                            // Vary position across surface width based on generation
+                            const widthOffset = ((sphere.userData.generation / 8) * 0.5 + Math.sin(time * 2 + idx) * 0.3 + 0.5) % 1.0;
+                            const position = new THREE.Vector3().lerpVectors(
+                                line1.points[pointIndex],
+                                line2.points[pointIndex],
+                                widthOffset
+                            );
+                            
+                            // Apply room transformation
+                            position.applyMatrix4(room.matrixWorld);
+                            sphere.position.copy(position);
+                            
+                            // Rolling rotation based on movement
+                            const rollSpeed = sphere.userData.speed * 10;
+                            sphere.rotateOnAxis(sphere.userData.rotationAxis, rollSpeed * delta);
+                            
+                            // Pulsing glow as sphere moves - faster for smaller cells
+                            const glowPhase = Math.sin(time * (3 + sphere.userData.generation * 0.5) + idx);
+                            sphere.material.emissiveIntensity = 0.6 + glowPhase * 0.4;
+                            
+                            // Scale based on radius with slight pulsing
+                            const scalePulse = 1 + Math.sin(time * 4 + idx) * 0.1;
+                            const radiusScale = sphere.userData.radius / 0.8; // Normalize to initial size
+                            sphere.scale.setScalar(radiusScale * scalePulse);
+                            
+                            // Fade out as approaching vanishing point (depth effect)
+                            const depthFade = 1 - t * 0.5;
+                            sphere.material.opacity = 0.8 * depthFade;
+                            
+                            // Cell division countdown
+                            sphere.userData.divisionTimer -= delta;
+                            if (sphere.userData.divisionTimer <= 0 && sphere.userData.generation < sphere.userData.maxGeneration) {
+                                // Divide this cell
+                                divideCellSphere(sphere);
+                                
+                                // Remove parent cell
+                                scene.remove(sphere);
+                                if (sphere.geometry) sphere.geometry.dispose();
+                                if (sphere.material) sphere.material.dispose();
+                                rollingSpheres.splice(idx, 1);
+                            }
+                        }
+                    }
+                }
+            }
+            
+            // Animate fractal structures
+            fractalStructures.forEach((fractal, idx) => {
+                if (fractal.userData.fractalType === 'IFS') {
+                    // Rotate IFS point cloud
+                    fractal.rotation.y += fractal.userData.rotationSpeed;
+                    fractal.rotation.x = Math.sin(time * 0.5 + idx) * 0.3;
+                    
+                    // Pulse scale
+                    const pulse = 1 + Math.sin(time * PHI + idx) * 0.1;
+                    fractal.scale.setScalar(pulse);
+                    
+                    // Update point colors
+                    if (fractal.children[0] && fractal.children[0].material) {
+                        const hue = (time * 0.1 + idx * 0.2) % 1.0;
+                        fractal.children[0].material.color.setHSL(hue, 0.8, 0.6);
+                    }
+                    
+                } else if (fractal.userData.fractalType === 'Koch') {
+                    // Rotate Koch curve
+                    fractal.rotation.y += fractal.userData.rotationSpeed;
+                    fractal.rotation.z = Math.sin(time * 0.3 + idx) * 0.2;
+                    
+                    // Breathing animation
+                    const breathe = 1 + Math.sin(time * PHI_INVERSE + idx) * 0.15;
+                    fractal.scale.setScalar(breathe);
+                    
+                    // Pulse line opacity
+                    fractal.children.forEach((child, i) => {
+                        if (child.material && child.material.opacity !== undefined) {
+                            child.material.opacity = 0.7 + Math.sin(time * 2 + i * 0.1) * 0.2;
+                        }
+                    });
+                    
+                } else if (fractal.userData.fractalType === 'LSystem') {
+                    // Organic swaying motion
+                    fractal.rotation.y += fractal.userData.rotationSpeed;
+                    fractal.rotation.x = Math.sin(time * 0.8 + idx) * 0.2;
+                    fractal.rotation.z = Math.cos(time * 0.6 + idx) * 0.15;
+                    
+                    // Growth pulsing
+                    fractal.userData.growthPhase += delta * 0.5;
+                    const growth = 1 + Math.sin(fractal.userData.growthPhase) * 0.1;
+                    fractal.scale.setScalar(growth);
+                    
+                    // Animate leaves (glowing)
+                    fractal.children.forEach((child, i) => {
+                        if (child.geometry && child.geometry.type === 'SphereGeometry') {
+                            const leafPulse = 1 + Math.sin(time * 3 + i * 0.5) * 0.3;
+                            child.scale.setScalar(leafPulse);
+                            
+                            if (child.material.emissiveIntensity !== undefined) {
+                                child.material.emissiveIntensity = 0.5 + Math.sin(time * 2 + i * 0.3) * 0.4;
+                            }
+                        }
+                    });
+                }
+                
+                // Floating motion
+                fractal.position.y += Math.sin(time * 0.5 + idx * PHI) * delta * 0.5;
+            });
+            
+            // Update energy pulses traveling along web
+            for (let i = energyPulses.length - 1; i >= 0; i--) {
+                const pulse = energyPulses[i];
+                pulse.userData.progress += pulse.userData.speed * PHI_INVERSE; // Phi-timed movement
+                
+                if (pulse.userData.progress >= 1) {
+                    // Remove completed pulses
+                    scene.remove(pulse);
+                    if (pulse.userData.trail) {
+                        scene.remove(pulse.userData.trail);
+                        if (pulse.userData.trail.geometry) pulse.userData.trail.geometry.dispose();
+                        if (pulse.userData.trail.material) pulse.userData.trail.material.dispose();
+                    }
+                    if (pulse.geometry) pulse.geometry.dispose();
+                    if (pulse.material) pulse.material.dispose();
+                    energyPulses.splice(i, 1);
+                } else {
+                    // Move along golden ratio spiral path
+                    const t = pulse.userData.progress;
+                    const phiT = Math.pow(t, PHI_INVERSE); // Non-linear phi progression
+                    
+                    pulse.position.lerpVectors(
+                        pulse.userData.startPos,
+                        pulse.userData.endPos,
+                        phiT
+                    );
+                    
+                    // Add golden spiral wave motion
+                    const wave = Math.sin(pulse.userData.progress * Math.PI * PHI * 2) * 0.5;
+                    const direction = new THREE.Vector3().subVectors(
+                        pulse.userData.endPos,
+                        pulse.userData.startPos
+                    ).normalize();
+                    const perpendicular = new THREE.Vector3(-direction.z, 0, direction.x);
+                    const spiralOffset = perpendicular.multiplyScalar(wave * Math.pow(PHI, t - 0.5));
+                    pulse.position.add(spiralOffset);
+                    
+                    // Update trail
+                    if (pulse.userData.trail && pulse.userData.trailPoints) {
+                        pulse.userData.trailPoints.push(pulse.position.clone());
+                        if (pulse.userData.trailPoints.length > 10) {
+                            pulse.userData.trailPoints.shift();
+                        }
+                        pulse.userData.trail.geometry.setFromPoints(pulse.userData.trailPoints);
+                        
+                        // Fade trail
+                        pulse.userData.trail.material.opacity = 0.6 * (1 - pulse.userData.progress);
+                    }
+                    
+                    // Fade in and out
+                    if (pulse.userData.progress < 0.1) {
+                        pulse.material.opacity = pulse.userData.progress / 0.1;
+                    } else if (pulse.userData.progress > 0.9) {
+                        pulse.material.opacity = (1 - pulse.userData.progress) / 0.1;
+                    } else {
+                        pulse.material.opacity = 1;
+                    }
+                    
+                    // Scale pulse
+                    const scale = 1 + Math.sin(pulse.userData.progress * Math.PI * 8) * 0.5;
+                    pulse.scale.setScalar(scale);
+                }
+            }
+            
+            // Update photosynthetic cells - thermal fluid animation and energy generation
+            photoCells.forEach((cell, idx) => {
+                const cellData = cell.userData;
+                cellData.pulsePhase += delta * cellData.thermalSpeed;
+                
+                // Thermal fluid surface animation
+                const geometry = cell.geometry;
+                const positions = geometry.attributes.position;
+                
+                for (let i = 0; i < positions.count; i++) {
+                    const original = cellData.originalPositions[i];
+                    const offset = cellData.vertexOffsets[i];
+                    
+                    // Multiple wave frequencies for complex thermal motion
+                    const wave1 = Math.sin(cellData.pulsePhase + offset) * 0.08;
+                    const wave2 = Math.cos(cellData.pulsePhase * 1.3 + offset * 0.7) * 0.05;
+                    const wave3 = Math.sin(cellData.pulsePhase * 2 + offset * 1.5) * 0.03;
+                    
+                    const totalWave = wave1 + wave2 + wave3;
+                    
+                    positions.setXYZ(
+                        i,
+                        original.x * (1 + totalWave),
+                        original.y * (1 + totalWave),
+                        original.z * (1 + totalWave)
+                    );
+                }
+                positions.needsUpdate = true;
+                geometry.computeVertexNormals();
+                
+                // Photosynthesis - accumulate energy from light
+                cellData.energyLevel += cellData.photosynthesisRate * delta;
+                
+                // Update cell glow based on energy level
+                const energyGlow = Math.min(cellData.energyLevel, 1);
+                cell.material.emissiveIntensity = 0.5 + energyGlow * 1.5;
+                cellData.nucleus.material.emissiveIntensity = 1.5 + energyGlow * 2;
+                
+                // Release energy pulse when full
+                if (cellData.energyLevel >= 1) {
+                    cellData.energyLevel = 0;
+                    
+                    // Find nearest neighbor to send energy
+                    let nearest = null;
+                    let minDist = Infinity;
+                    
+                    hyperspacialWeb.forEach(other => {
+                        if (other !== cell) {
+                            const dist = cell.position.distanceTo(other.position);
+                            if (dist < minDist) {
+                                minDist = dist;
+                                nearest = other;
+                            }
+                        }
+                    });
+                    
+                    if (nearest) {
+                        createEnergyPulse(cell, nearest);
+                    }
+                    
+                    // Cell division - create new cell if population is low
+                    if (photoCells.length < 25 && Math.random() < 0.1) {
+                        const newCell = createPhotosyntheticCell();
+                        // Position near parent
+                        newCell.position.copy(cell.position);
+                        newCell.position.x += (Math.random() - 0.5) * 3;
+                        newCell.position.y += (Math.random() - 0.5) * 3;
+                        newCell.position.z += (Math.random() - 0.5) * 3;
+                    }
+                }
+                
+                // Gentle floating drift
+                cell.position.y += Math.sin(time + idx) * 0.01;
+                
+                // Rotate nucleus with phi-based rotation
+                if (cellData.nucleus) {
+                    cellData.nucleus.rotation.x += 0.01 * PHI_INVERSE;
+                    cellData.nucleus.rotation.y += 0.015 * PHI_INVERSE;
+                }
+                
+                // Apply golden ratio physics to cells
+                applyGoldenRatioPhysics(cell);
+            });
+            
+            // Add shimmer to web connections - iridescent color shifts
+            webConnections.forEach((connection, idx) => {
+                if (connection.material && connection.userData.pulsePhase !== undefined) {
+                    // Shimmer effect - color cycling through spectrum
+                    const shimmerSpeed = 0.3 + idx * 0.1;
+                    const hue = (time * shimmerSpeed + idx * 0.1) % 1.0;
+                    const brightness = Math.sin(connection.userData.pulsePhase) * 0.3 + 0.7;
+                    
+                    connection.material.color.setHSL(hue, 0.8, brightness * 0.5);
+                    
+                    // Pulsing shimmer intensity
+                    const shimmer = Math.sin(time * 5 + idx) * 0.2 + 0.3;
+                    connection.material.opacity = shimmer;
+                }
+            });
+            
+            // Both objects spawn reflective objects periodically
+            if (holographicObject && Math.random() < 0.03) {
+                spawnReflectiveObject(holographicObject);
+            }
+            
+            if (fourthDimensionalNode && Math.random() < 0.03) {
+                spawnReflectiveObject(fourthDimensionalNode);
+            }
+            
+            // Update spawned reflective objects
+            for (let i = spawnedObjects.length - 1; i >= 0; i--) {
+                const obj = spawnedObjects[i];
+                obj.userData.life += delta;
+                
+                // Apply golden ratio physics - implosion gravity
+                applyGoldenRatioPhysics(obj);
+                
+                // Apply physics
+                obj.position.add(obj.userData.velocity);
+                
+                // Gravity as phi-based implosion (weaker default gravity now)
+                obj.userData.velocity.y -= 0.001;
+                
+                // Rotation with phi harmonics
+                obj.rotation.x += obj.userData.rotationSpeed.x * PHI_INVERSE;
+                obj.rotation.y += obj.userData.rotationSpeed.y * PHI_INVERSE;
+                obj.rotation.z += obj.userData.rotationSpeed.z * PHI_INVERSE;
+                
+                // Attraction to spawner (subtle)
+                if (obj.userData.spawner && obj.userData.life < 3) {
+                    const toSpawner = new THREE.Vector3().subVectors(
+                        obj.userData.spawner.position,
+                        obj.position
+                    );
+                    const dist = toSpawner.length();
+                    if (dist > 2) {
+                        toSpawner.normalize().multiplyScalar(0.001);
+                        obj.userData.velocity.add(toSpawner);
+                    }
+                }
+                
+                // Orbit around spawner
+                const orbitCenter = obj.userData.spawner?.position || new THREE.Vector3();
+                const toCenter = new THREE.Vector3().subVectors(obj.position, orbitCenter);
+                const orbitForce = new THREE.Vector3(-toCenter.z, 0, toCenter.x).normalize().multiplyScalar(0.002);
+                obj.userData.velocity.add(orbitForce);
+                
+                // Fade out near end of life
+                const fadeStart = obj.userData.maxLife * 0.7;
+                if (obj.userData.life > fadeStart) {
+                    const fadeProgress = (obj.userData.life - fadeStart) / (obj.userData.maxLife - fadeStart);
+                    obj.material.opacity = 1 - fadeProgress;
+                } else {
+                    obj.material.opacity = 1;
+                }
+                
+                // Remove old objects
+                if (obj.userData.life > obj.userData.maxLife || obj.position.length() > 40) {
+                    scene.remove(obj);
+                    if (obj.geometry) obj.geometry.dispose();
+                    if (obj.material) obj.material.dispose();
+                    spawnedObjects.splice(i, 1);
+                    
+                    // Remove from hyperspacial web
+                    const webIndex = hyperspacialWeb.indexOf(obj);
+                    if (webIndex > -1) {
+                        hyperspacialWeb.splice(webIndex, 1);
+                        updateWebConnections();
+                    }
+                }
+            }
+            
+            // Add glowing effect to nodes in the web based on their connections
+            const allNodes = [holographicObject, fourthDimensionalNode, ...hyperspacialWeb].filter(n => n);
+            allNodes.forEach(node => {
+                if (node && node.material) {
+                    // Count active connections
+                    const connectionCount = webConnections.filter(c => 
+                        c.userData.startNode === node || c.userData.endNode === node
+                    ).length;
+                    
+                    // Pulse emissive intensity based on connections
+                    const baseBrightness = Math.min(connectionCount * 0.1, 1);
+                    const pulse = Math.sin(time * 3 + node.position.x) * 0.3 + 0.7;
+                    if (node.material.emissiveIntensity !== undefined) {
+                        node.material.emissiveIntensity = baseBrightness * pulse + 0.3;
+                    }
+                }
+            });
+            
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        window.addEventListener('resize', onWindowResize, false);
+        init();
+    </script>
+</body>
+</html>
